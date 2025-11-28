@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceLink AI - Traducteur Vocal en Temps Réel</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Voice AI Overlay -->
+    <div id="aiOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white;">
+        <div id="aiCircle" style="width: 150px; height: 150px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 0 50px #667eea; margin-bottom: 2rem; transition: all 0.3s;"></div>
+        <h2 id="aiStatusText" style="font-size: 2rem; margin-bottom: 1rem; text-align: center;">VoiceLink AI</h2>
+        <p id="aiSubStatus" style="opacity: 0.7; margin-bottom: 2rem;">System Ready</p>
+        <div style="display: flex; gap: 1rem;">
+            <button id="initAiBtn" class="btn btn-primary" onclick="initVoiceAI()" style="font-size: 1.5rem; padding: 1rem 3rem;">
+                🎙️ Activate Voice System
+            </button>
+            <button class="btn btn-info" onclick="skipToTranslation()" style="font-size: 1.2rem; padding: 1rem 2rem;">
+                ⚡ Skip to Translation
+            </button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>
+                🎙️ VoiceLink AI
+            </h1>
+            <p>Traduction Vocale en Temps Réel - Français ⟷ Anglais</p>
+            <div class="features">
+                <span class="feature-badge">🎯 Temps Réel</span>
+                <span class="feature-badge">🧠 IA Avancée</span>
+                <span class="feature-badge">📚 1M+ Mots</span>
+                <span class="feature-badge">🎤 Reconnaissance Vocale</span>
+                <span class="feature-badge">🔊 Synthèse Vocale</span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <!-- Controls -->
+            <div class="controls">
+                <div class="control-group">
+                    <label>🌐 Langue Source</label>
+                    <select id="sourceLang">
+                        <option value="fr-FR">🇫🇷 Français</option>
+                        <option value="en-US">🇺🇸 English</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>🎯 Langue Cible</label>
+                    <select id="targetLang">
+                        <option value="en-US">🇺🇸 English</option>
+                        <option value="fr-FR">🇫🇷 Français</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>🎭 Attitude / Persona</label>
+                    <select id="personaSelect">
+                        <option value="standard">🤖 Standard (Neutre)</option>
+                        <option value="formal">👔 Professionnel (Poli)</option>
+                        <option value="sassy">😎 Sassy (Avec Attitude)</option>
+                        <option value="pirate">🏴‍☠️ Pirate</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>⚡ Vitesse de Lecture</label>
+                    <input type="range" id="speedRange" min="0.5" max="2" step="0.1" value="1">
+                    <div class="speed-value" id="speedValue">1.0x</div>
+                </div>
+
+                <div class="control-group">
+                    <label>📡 Mode Longue Portée</label>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem;">
+                        <span style="font-size: 0.9rem; color: #666;">Amplification du Signal</span>
+                        <label class="switch">
+                            <input type="checkbox" id="longRangeToggle">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                    <div id="signalStrength" style="font-size: 0.8rem; color: #28a745; margin-top: 0.5rem; display: none;">
+                        📶 Signal: 100% (High Bandwidth)
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>🎚️ Volume</label>
+                    <input type="range" id="volumeRange" min="0" max="1" step="0.1" value="1">
+                    <div class="speed-value" id="volumeValue">100%</div>
+                </div>
+            </div>
+
+            <!-- Translation Area -->
+            <div class="translation-area">
+                <div class="translation-box">
+                    <h3>
+                        🎤 Texte Original
+                        <div class="wave-animation" id="listeningWave" style="display: none;">
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                        </div>
+                    </h3>
+                    <div class="content" id="originalText">
+                        Cliquez sur "Démarrer" pour commencer la traduction en temps réel...
+                    </div>
+                </div>
+
+                <div class="translation-box">
+                    <h3>🌍 Traduction</h3>
+                    <div class="content" id="translatedText">
+                        La traduction apparaîtra ici...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="button-group">
+                <button class="btn btn-success" id="startBtn" onclick="startListening()">
+                    🎙️ Démarrer
+                </button>
+                <button class="btn btn-danger" id="stopBtn" onclick="stopListening()" disabled>
+                    ⏹️ Arrêter
+                </button>
+                <button class="btn btn-info" onclick="speakTranslation()">
+                    🔊 Écouter Traduction
+                </button>
+                <button class="btn btn-primary" onclick="clearHistory()">
+                    🗑️ Effacer
+                </button>
+            </div>
+
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <div class="status-indicator" id="statusIndicator"></div>
+                    <span id="statusText">En attente</span>
+                </div>
+                <div class="status-item">
+                    ⏱️ <span id="duration">0:00</span>
+                </div>
+                <div class="status-item">
+                    📝 <span id="wordCount">0 mots</span>
+                </div>
+                <div class="status-item">
+                    ⚡ Latence: <span id="latency">0ms</span>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="value" id="totalTranslations">0</div>
+                    <div class="label">Traductions</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="totalWords">0</div>
+                    <div class="label">Mots Traduits</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="avgSpeed">0ms</div>
+                    <div class="label">Vitesse Moy.</div>
+                </div>
+                <div class="stat-card">
+                    <div class="value" id="accuracy">100%</div>
+                    <div class="label">Précision</div>
+                </div>
+            </div>
+
+            <!-- IoT Section -->
+            <div class="control-group" style="margin-top: 2rem; border-color: #667eea; background: #f0f4ff;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 style="color: #4a5568; display: flex; align-items: center; gap: 0.5rem;">
+                        🎧 IoT Smart Earbuds
+                        <span id="iotStatusBadge" style="font-size: 0.8rem; background: #cbd5e0; padding: 2px 8px; border-radius: 10px; color: #4a5568;">Déconnecté</span>
+                    </h3>
+                    <label class="switch" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" id="autoDetectToggle" disabled>
+                        <span style="font-size: 0.9rem; font-weight: 600;">Auto-Détection Langue</span>
+                    </label>
+                </div>
+                
+                <div id="iotControls" style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <button class="btn btn-primary" id="connectIotBtn" onclick="toggleIoTConnection()" style="font-size: 0.9rem; padding: 0.5rem 1rem;">
+                        🔗 Connecter Appareil
+                    </button>
+                    <button class="btn btn-info" id="simulateIotInputBtn" onclick="simulateIoTInput()" disabled style="font-size: 0.9rem; padding: 0.5rem 1rem;">
+                        📡 Simuler Entrée Audio
+                    </button>
+                </div>
+
+                <div id="iotLog" style="margin-top: 1rem; font-family: monospace; font-size: 0.85rem; color: #4a5568; max-height: 100px; overflow-y: auto; background: rgba(255,255,255,0.5); padding: 0.5rem; border-radius: 4px; display: none;">
+                    <!-- Logs IoT -->
+                </div>
+            </div>
+
+            <!-- History -->
+            <div class="history">
+                <h3>📜 Historique des Traductions</h3>
+                <div id="historyContainer">
+                    <p style="text-align: center; color: #6c757d;">Aucune traduction pour le moment</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+</body>
+</html>

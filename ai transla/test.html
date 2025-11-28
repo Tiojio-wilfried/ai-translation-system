@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice AI Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background: #667eea;
+            color: white;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background: #e3f2fd;
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+        }
+        .success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        #output {
+            white-space: pre-wrap;
+            font-family: monospace;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎙️ VoiceLink AI - Diagnostic Test</h1>
+
+    <div class="test-section">
+        <h2>1. API Connection Test</h2>
+        <button onclick="testAPI()">Test API Connection</button>
+        <div id="apiStatus" class="status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Speech Recognition Test</h2>
+        <button onclick="testSpeechRecognition()">Test Speech Recognition</button>
+        <div id="speechStatus" class="status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Translation Test</h2>
+        <button onclick="testTranslation()">Test Translation (Hello → French)</button>
+        <div id="translationStatus" class="status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Speech Synthesis Test</h2>
+        <button onclick="testSpeech()">Test Speech Output</button>
+        <div id="speechSynthStatus" class="status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Output Log</h2>
+        <div id="output"></div>
+    </div>
+
+    <script>
+        function log(message, isError = false) {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = isError ? '❌' : '✅';
+            output.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            console.log(message);
+        }
+
+        async function testAPI() {
+            const status = document.getElementById('apiStatus');
+            status.className = 'status';
+            status.textContent = 'Testing...';
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/health');
+                const data = await response.json();
+                
+                status.className = 'status success';
+                status.textContent = `✅ API Connected! Version: ${data.version}`;
+                log(`API Status: ${data.status}, NLP Built-in: ${data.nlp_capabilities.built_in_nlp}`);
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `❌ API Connection Failed: ${error.message}`;
+                log(`API Error: ${error.message}`, true);
+            }
+        }
+
+        function testSpeechRecognition() {
+            const status = document.getElementById('speechStatus');
+            
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                status.className = 'status error';
+                status.textContent = '❌ Speech Recognition not supported in this browser. Use Chrome or Edge.';
+                log('Speech Recognition not supported', true);
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            
+            recognition.lang = 'en-US';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            status.className = 'status';
+            status.textContent = '🎤 Listening... Say something!';
+            log('Speech Recognition started - please speak');
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                status.className = 'status success';
+                status.textContent = `✅ Heard: "${transcript}"`;
+                log(`Recognized: ${transcript}`);
+            };
+
+            recognition.onerror = function(event) {
+                status.className = 'status error';
+                status.textContent = `❌ Error: ${event.error}`;
+                log(`Speech Recognition Error: ${event.error}`, true);
+            };
+
+            recognition.onend = function() {
+                log('Speech Recognition ended');
+            };
+
+            try {
+                recognition.start();
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `❌ Error starting recognition: ${error.message}`;
+                log(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function testTranslation() {
+            const status = document.getElementById('translationStatus');
+            status.className = 'status';
+            status.textContent = 'Translating...';
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/translate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: 'hello how are you',
+                        source_lang: 'en',
+                        target_lang: 'fr',
+                        enable_nlp: true
+                    })
+                });
+                
+                const data = await response.json();
+                
+                status.className = 'status success';
+                status.textContent = `✅ Original: "${data.original}" → Translated: "${data.translated}"`;
+                log(`Translation: ${data.original} → ${data.translated}`);
+                log(`Sentiment: ${data.nlp_analysis.sentiment.sentiment} (${data.nlp_analysis.sentiment.polarity})`);
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = `❌ Translation Failed: ${error.message}`;
+                log(`Translation Error: ${error.message}`, true);
+            }
+        }
+
+        function testSpeech() {
+            const status = document.getElementById('speechSynthStatus');
+            
+            if (!('speechSynthesis' in window)) {
+                status.className = 'status error';
+                status.textContent = '❌ Speech Synthesis not supported';
+                log('Speech Synthesis not supported', true);
+                return;
+            }
+
+            status.className = 'status';
+            status.textContent = '🔊 Speaking...';
+            log('Testing Speech Synthesis');
+
+            const utterance = new SpeechSynthesisUtterance('Hello! This is a voice test.');
+            utterance.lang = 'en-US';
+            utterance.rate = 1.0;
+            
+            utterance.onend = function() {
+                status.className = 'status success';
+                status.textContent = '✅ Speech test completed';
+                log('Speech Synthesis completed');
+            };
+
+            utterance.onerror = function(event) {
+                status.className = 'status error';
+                status.textContent = `❌ Speech Error: ${event.error}`;
+                log(`Speech Synthesis Error: ${event.error}`, true);
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Auto-test API on load
+        window.addEventListener('load', () => {
+            log('Page loaded - Running auto-tests...');
+            testAPI();
+        });
+    </script>
+</body>
+</html>

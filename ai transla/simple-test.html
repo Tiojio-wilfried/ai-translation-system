@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Simple - VoiceLink AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+        .status {
+            text-align: center;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .status.idle { background: #e3f2fd; color: #1976d2; }
+        .status.listening { background: #e8f5e9; color: #388e3c; animation: pulse 1.5s infinite; }
+        .status.speaking { background: #fff3e0; color: #f57c00; }
+        .status.error { background: #ffebee; color: #c62828; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px 0;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        .btn-start {
+            background: #48bb78;
+            color: white;
+        }
+        .btn-start:hover { background: #38a169; transform: scale(1.02); }
+        .btn-stop {
+            background: #f56565;
+            color: white;
+        }
+        .btn-stop:hover { background: #e53e3e; transform: scale(1.02); }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .text-box {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            min-height: 80px;
+            font-size: 1.1rem;
+        }
+        .text-box .label {
+            font-weight: bold;
+            color: #4a5568;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .text-box .content {
+            color: #2d3748;
+        }
+        .instructions {
+            background: #ebf8ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #3182ce;
+        }
+        .instructions h3 {
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .instructions ol {
+            margin-left: 20px;
+            color: #2d3748;
+        }
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ VoiceLink AI</h1>
+        <p style="text-align: center; color: #718096; margin-bottom: 30px;">Test Simple de Traduction Vocale</p>
+        
+        <div class="instructions">
+            <h3>📝 Instructions:</h3>
+            <ol>
+                <li>Cliquez sur "Démarrer" ci-dessous</li>
+                <li>Autorisez le microphone quand le navigateur demande</li>
+                <li>Parlez en anglais (ex: "Hello how are you")</li>
+                <li>La traduction française apparaîtra et sera prononcée</li>
+            </ol>
+        </div>
+
+        <div id="status" class="status idle">
+            ⏸️ Prêt à démarrer
+        </div>
+
+        <button id="startBtn" class="btn btn-start" onclick="start()">
+            🎙️ Démarrer la Traduction
+        </button>
+        
+        <button id="stopBtn" class="btn btn-stop" onclick="stop()" disabled>
+            ⏹️ Arrêter
+        </button>
+
+        <div class="text-box">
+            <span class="label">🗣️ Vous avez dit:</span>
+            <div id="original" class="content">...</div>
+        </div>
+
+        <div class="text-box">
+            <span class="label">🌍 Traduction:</span>
+            <div id="translation" class="content">...</div>
+        </div>
+    </div>
+
+    <script>
+        let recognition = null;
+        let isRunning = false;
+
+        // Initialiser la reconnaissance vocale
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = function() {
+                console.log('✅ Reconnaissance démarrée');
+                updateStatus('listening', '🎤 À l\'écoute... Parlez maintenant!');
+            };
+
+            recognition.onresult = function(event) {
+                const result = event.results[event.results.length - 1];
+                const transcript = result[0].transcript;
+                const isFinal = result.isFinal;
+
+                console.log('Entendu:', transcript, 'Final:', isFinal);
+                
+                document.getElementById('original').textContent = transcript + (isFinal ? '' : ' ...');
+
+                if (isFinal && transcript.trim().length > 0) {
+                    translateAndSpeak(transcript);
+                }
+            };
+
+            recognition.onerror = function(event) {
+                console.error('❌ Erreur:', event.error);
+                if (event.error === 'not-allowed') {
+                    updateStatus('error', '❌ Microphone refusé! Autorisez l\'accès au microphone');
+                } else if (event.error === 'no-speech') {
+                    updateStatus('listening', '🎤 Aucun son détecté... Parlez plus fort!');
+                } else {
+                    updateStatus('error', '❌ Erreur: ' + event.error);
+                }
+            };
+
+            recognition.onend = function() {
+                console.log('🔄 Reconnaissance terminée');
+                if (isRunning) {
+                    console.log('♻️ Redémarrage automatique...');
+                    setTimeout(() => {
+                        if (isRunning && !window.speechSynthesis.speaking) {
+                            try {
+                                recognition.start();
+                            } catch(e) {
+                                console.error('Erreur redémarrage:', e);
+                            }
+                        }
+                    }, 300);
+                }
+            };
+        } else {
+            alert('❌ Votre navigateur ne supporte pas la reconnaissance vocale.\n\nVeuillez utiliser Google Chrome ou Microsoft Edge.');
+        }
+
+        function start() {
+            if (!recognition) {
+                alert('Reconnaissance vocale non disponible!');
+                return;
+            }
+
+            isRunning = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            
+            try {
+                recognition.start();
+                console.log('🚀 Démarrage...');
+            } catch(e) {
+                console.error('Erreur démarrage:', e);
+                updateStatus('error', '❌ Erreur de démarrage: ' + e.message);
+                isRunning = false;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+
+        function stop() {
+            isRunning = false;
+            if (recognition) {
+                recognition.stop();
+            }
+            window.speechSynthesis.cancel();
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            updateStatus('idle', '⏸️ Arrêté');
+            console.log('⏹️ Arrêt');
+        }
+
+        async function translateAndSpeak(text) {
+            updateStatus('speaking', '⏳ Traduction en cours...');
+            
+            console.log('🔄 Traduction de:', text);
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/translate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text.toLowerCase().trim(),
+                        source_lang: 'en',
+                        target_lang: 'fr',
+                        enable_nlp: false,
+                        persona: 'standard'
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Erreur API: ' + response.status);
+                }
+
+                const data = await response.json();
+                console.log('📦 Réponse API:', data);
+                
+                const translated = data.translated;
+                console.log('✅ Traduction reçue:', translated);
+                
+                if (!translated || translated === text) {
+                    throw new Error('Traduction vide ou identique');
+                }
+                
+                document.getElementById('translation').textContent = translated;
+                document.getElementById('translation').style.color = '#2d3748';
+                
+                // Prononcer la traduction
+                speak(translated);
+
+            } catch (error) {
+                console.error('❌ Erreur traduction:', error);
+                updateStatus('error', '❌ Erreur de traduction: ' + error.message);
+                document.getElementById('translation').textContent = 'Erreur: ' + error.message;
+                document.getElementById('translation').style.color = '#e53e3e';
+                
+                // Redémarrer l'écoute même en cas d'erreur
+                if (isRunning) {
+                    setTimeout(() => {
+                        updateStatus('listening', '🎤 À l\'écoute...');
+                    }, 2000);
+                }
+            }
+        }
+
+        function speak(text) {
+            // Arrêter toute reconnaissance pendant la parole
+            if (recognition && isRunning) {
+                recognition.stop();
+            }
+
+            updateStatus('speaking', '🔊 Prononciation...');
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'fr-FR';
+            utterance.rate = 1.0;
+            utterance.volume = 1.0;
+
+            utterance.onend = function() {
+                console.log('✅ Prononciation terminée');
+                if (isRunning) {
+                    updateStatus('listening', '🎤 À l\'écoute...');
+                    // Redémarrer la reconnaissance après avoir parlé
+                    setTimeout(() => {
+                        if (isRunning) {
+                            try {
+                                recognition.start();
+                            } catch(e) {
+                                console.error('Erreur redémarrage après parole:', e);
+                            }
+                        }
+                    }, 500);
+                }
+            };
+
+            utterance.onerror = function(e) {
+                console.error('❌ Erreur prononciation:', e);
+                if (isRunning) {
+                    updateStatus('listening', '🎤 À l\'écoute...');
+                    setTimeout(() => {
+                        if (isRunning) {
+                            try { recognition.start(); } catch(e) {}
+                        }
+                    }, 500);
+                }
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function updateStatus(state, message) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = 'status ' + state;
+            statusEl.textContent = message;
+        }
+
+        // Test de connexion API au chargement
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch('http://localhost:5000/api/health');
+                const data = await response.json();
+                console.log('✅ API connectée:', data.status);
+            } catch (error) {
+                console.error('❌ API non disponible:', error);
+                updateStatus('error', '❌ Serveur API non disponible! Vérifiez que Python est lancé.');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+flask
+flask-cors
+
+# NLP Libraries
+spacy>=3.0.0
+textblob>=0.17.0
+langdetect>=1.0.9
+
+# spaCy language models (install separately):
+# python -m spacy download en_core_web_sm
+# python -m spacy download fr_core_news_sm
